@@ -247,20 +247,10 @@ jobs:
           export-environment-variables: FOO,NOT_IN_ENVIRONMENT
           fail-on-missing: true
           cloud-url: https://api.pulumi-staging.io
-      - name: Set the option through the environment variable
-        id: missing-envvar
-        continue-on-error: true
-        uses: ./
-        with:
-          environment: 'pulumi/github/esc-action'
-          export-environment-variables: FOO,NOT_IN_ENVIRONMENT
-          cloud-url: https://api.pulumi-staging.io
-        env:
-          ESC_ACTION_FAIL_ON_MISSING: true
-      - name: Verify that both steps failed and exported nothing
+      - name: Verify that the step failed and exported nothing
         run: |
-          if [[ "$OUTCOMES" != "failure failure" ]]; then
-            echo "Error: expected both steps to fail, got $OUTCOMES" >&2
+          if [[ "$OUTCOME" != "failure" ]]; then
+            echo "Error: expected the step to fail, got $OUTCOME" >&2
             exit 1
           fi
           if [[ -n "$FOO" || -n "$FOO_OUTPUT" ]]; then
@@ -268,8 +258,25 @@ jobs:
             exit 1
           fi
         env:
-          OUTCOMES: ${{ steps.missing.outcome }} ${{ steps.missing-envvar.outcome }}
-          FOO_OUTPUT: ${{ steps.missing.outputs.FOO }}${{ steps.missing-envvar.outputs.FOO }}
+          OUTCOME: ${{ steps.missing.outcome }}
+          FOO_OUTPUT: ${{ steps.missing.outputs.FOO }}
+      - name: Verify the error message
+        run: |
+          EXPECTED="::error::No value found for NOT_IN_ENVIRONMENT, X=ALSO_NOT_IN_ENVIRONMENT"
+          if OUTPUT=$(node dist/index.js); then
+            echo "Error: expected the action to fail" >&2
+            exit 1
+          fi
+          if ! grep -qFx "$EXPECTED" <<< "$OUTPUT"; then
+            echo "Error: the action failed for another reason:" >&2
+            grep "^::error::" <<< "$OUTPUT"
+            exit 1
+          fi
+        env:
+          ESC_ACTION_ENVIRONMENT: pulumi/github/esc-action
+          ESC_ACTION_EXPORT_ENVIRONMENT_VARIABLES: FOO,NOT_IN_ENVIRONMENT,X=ALSO_NOT_IN_ENVIRONMENT
+          ESC_ACTION_FAIL_ON_MISSING: true
+          ESC_ACTION_CLOUD_URL: https://api.pulumi-staging.io
       - name: Name only variables that are in the environment
         uses: ./
         with:

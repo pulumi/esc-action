@@ -1,12 +1,8 @@
 import type { NamedExport } from './parse-mapping.js';
 
-export interface Export extends NamedExport {
-    value: string;
-}
-
-export interface ResolvedExports {
-    exports: Export[];
-    missing: string[];
+export interface ResolvedExport extends NamedExport {
+    // Undefined when the environment has no such variable.
+    value: string | undefined;
 }
 
 // The error contains names only, because values can be secret.
@@ -29,7 +25,7 @@ export function resolveExports(
     mapping: Record<string, string>,
     all: boolean,
     values: Record<string, string>,
-): ResolvedExports {
+): ResolvedExport[] {
     const resolved = { ...mapping };
     if (all) {
         const mapped = new Set(Object.values(mapping));
@@ -38,14 +34,9 @@ export function resolveExports(
         }
     }
 
-    const exports: Export[] = [];
-    const missing: string[] = [];
-    for (const [to, from] of Object.entries(resolved)) {
-        if (from in values) {
-            exports.push({ to, from, value: values[from] });
-        } else {
-            missing.push(`${to}=environmentVariables.${from}`);
-        }
-    }
-    return { exports, missing };
+    return Object.entries(resolved).map(([to, from]) => ({
+        to,
+        from,
+        value: Object.hasOwn(values, from) ? values[from] : undefined,
+    }));
 }

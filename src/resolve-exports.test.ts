@@ -11,38 +11,33 @@ function requireInput(input: string): void {
 }
 
 test('resolveExports resolves identity and renamed mappings', () => {
-    assert.deepEqual(resolveExports({ FOO: 'FOO', BAZ: 'BAR' }, false, values), {
-        exports: [
-            { to: 'FOO', from: 'FOO', value: 'foo-value' },
-            { to: 'BAZ', from: 'BAR', value: 'bar-value' },
-        ],
-        missing: [],
-    });
+    assert.deepEqual(resolveExports({ FOO: 'FOO', BAZ: 'BAR' }, false, values), [
+        { to: 'FOO', from: 'FOO', value: 'foo-value' },
+        { to: 'BAZ', from: 'BAR', value: 'bar-value' },
+    ]);
 });
 
 test('resolveExports adds identity mappings only for unmapped variables', () => {
-    assert.deepEqual(resolveExports({ BAZ: 'FOO' }, true, values).exports, [
+    assert.deepEqual(resolveExports({ BAZ: 'FOO' }, true, values), [
         { to: 'BAZ', from: 'FOO', value: 'foo-value' },
         { to: 'BAR', from: 'BAR', value: 'bar-value' },
         { to: 'EMPTY', from: 'EMPTY', value: '' },
     ]);
 });
 
-test('resolveExports reports missing variables and exports the rest', () => {
-    assert.deepEqual(resolveExports({ A: 'NOPE', FOO: 'FOO', EMPTY: 'EMPTY' }, false, values), {
-        exports: [
-            { to: 'FOO', from: 'FOO', value: 'foo-value' },
-            { to: 'EMPTY', from: 'EMPTY', value: '' },
-        ],
-        missing: ['A=environmentVariables.NOPE'],
-    });
+test('resolveExports keeps missing variables in order, without a value', () => {
+    assert.deepEqual(resolveExports({ FOO: 'FOO', A: 'NOPE', X: 'toString', EMPTY: 'EMPTY' }, false, values), [
+        { to: 'FOO', from: 'FOO', value: 'foo-value' },
+        { to: 'A', from: 'NOPE', value: undefined },
+        { to: 'X', from: 'toString', value: undefined },
+        { to: 'EMPTY', from: 'EMPTY', value: '' },
+    ]);
 });
 
 test('resolveExports lets a wildcard replace a mapping to the name of an unmapped variable', () => {
-    assert.deepEqual(resolveExports({ FOO: 'NOPE' }, true, { FOO: 'foo-value' }), {
-        exports: [{ to: 'FOO', from: 'FOO', value: 'foo-value' }],
-        missing: [],
-    });
+    assert.deepEqual(resolveExports({ FOO: 'NOPE' }, true, { FOO: 'foo-value' }), [
+        { to: 'FOO', from: 'FOO', value: 'foo-value' },
+    ]);
 });
 
 test('requireValues reports every missing and empty variable, without values', () => {

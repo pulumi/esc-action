@@ -190,11 +190,11 @@ async function run(): Promise<void> {
             core.setOutput(key, value);
         }
 
-        const { exports, missing } = resolveExports(mapping, allVars, values);
-        for (const description of missing) {
-            core.warning(`No value found for ${description}`);
-        }
-        for (const { to, from, value } of exports) {
+        for (const { to, from, value } of resolveExports(mapping, allVars, values)) {
+            if (value === undefined) {
+                core.warning(`No value found for ${to}=environmentVariables.${from}`);
+                continue;
+            }
             core.exportVariable(to, value);
             core.info(`Injected ${to}=${from}`);
         }
