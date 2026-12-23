@@ -29,12 +29,12 @@ test('resolveExports adds identity mappings only for unmapped variables', () => 
 });
 
 test('resolveExports reports missing variables and exports the rest', () => {
-    assert.deepEqual(resolveExports({ A: 'NOPE', X: 'toString', FOO: 'FOO', EMPTY: 'EMPTY' }, false, values), {
+    assert.deepEqual(resolveExports({ A: 'NOPE', FOO: 'FOO', EMPTY: 'EMPTY' }, false, values), {
         exports: [
             { to: 'FOO', from: 'FOO', value: 'foo-value' },
             { to: 'EMPTY', from: 'EMPTY', value: '' },
         ],
-        missing: ['A=environmentVariables.NOPE', 'X=environmentVariables.toString'],
+        missing: ['A=environmentVariables.NOPE'],
     });
 });
 
@@ -46,16 +46,14 @@ test('resolveExports lets a wildcard replace a mapping to the name of an unmappe
 });
 
 test('requireValues reports every missing and empty variable, without values', () => {
-    assert.throws(() => requireInput('A=NOPE,FOO,EMPTY,X=toString'), {
-        message:
-            'No value found for A=environmentVariables.NOPE, EMPTY=environmentVariables.EMPTY (empty), ' +
-            'X=environmentVariables.toString',
+    assert.throws(() => requireInput('A=NOPE,FOO,EMPTY,toString,EMPTY'), {
+        message: 'No value found for A=NOPE, EMPTY (empty), toString',
     });
 });
 
 test('requireValues checks entries that a later entry or a wildcard replaces', () => {
     assert.throws(() => requireInput('FOO=NOPE,FOO=BAR,BAR=GONE,*'), {
-        message: 'No value found for FOO=environmentVariables.NOPE, BAR=environmentVariables.GONE',
+        message: 'No value found for FOO=NOPE, BAR=GONE',
     });
 });
 
