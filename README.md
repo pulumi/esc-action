@@ -68,6 +68,17 @@ export-environment-variables: |
   LAST_KEY
 ```
 
+### `fail-on-missing` (`ESC_ACTION_FAIL_ON_MISSING`)
+
+**Optional** Whether to fail when a variable named in `export-environment-variables` has no value. The value is `true` or `false`; any other value is an error. The default is `false`.
+
+- When `false`, the action logs a warning for each variable that is not in the environment, and exports the others.
+- When `true`, the action fails if a named variable is not in the environment or is empty. The error lists every such variable. The action then exports no environment variables and sets no step outputs.
+
+The check covers only the variables that `export-environment-variables` names. If its value is omitted, `true`, `false` or `*`, no variable is named, so the check always passes. With `SOME_KEY,*`, the check covers `SOME_KEY`.
+
+Use this option for credentials. Without it, a later step can run without the credentials you expect, and some tools then look for other credentials without an error.
+
 ### `pulumi-access-token` (`PULUMI_ACCESS_TOKEN`)
 
 **Optional** The Pulumi access token to use. If not specified, the action uses the `PULUMI_ACCESS_TOKEN` environment variable. If neither is set, the action fails.
@@ -91,6 +102,18 @@ uses: pulumi/esc-action@v4
 with:
   environment: my-org/my-project/my-env
   export-environment-variables: SOME_KEY,ANOTHER_KEY,LAST_KEY
+env:
+  PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+```
+
+### Fail if a variable is missing
+
+```yaml
+uses: pulumi/esc-action@v4
+with:
+  environment: my-org/my-project/my-env
+  export-environment-variables: AWS_ACCESS_KEY_ID,AWS_SECRET_ACCESS_KEY,AWS_SESSION_TOKEN
+  fail-on-missing: true
 env:
   PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
 ```

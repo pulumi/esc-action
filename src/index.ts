@@ -11,6 +11,7 @@ import { resolveDefaultOrg } from './default-org.js';
 import { parseScalars } from './parse-properties.js';
 import { parseEnvironmentRef, type EnvironmentRef } from './parse-ref.js';
 import { parseExportMappings } from './parse-mapping.js';
+import { resolveExports } from './resolve-exports.js';
 
 // axios-retry v4 exports as CJS, need to access default export
 const axiosRetry = (axiosRetryModule as any).default || axiosRetryModule;
@@ -83,6 +84,18 @@ function getExportEnvironmentVariables(): [Record<string, string>, boolean] {
     // can be exported with the identity mapping by including '*' as a key. For example, 'GITHUB_TOKEN=PULUMI_BOT_TOKEN,*`
     // would also export the environment above assuming no other envvars exist in the ESC environment.
     return parseExportMappings(input);
+}
+
+function getFailOnMissing(): boolean {
+    const input = getInput('fail-on-missing', 'ESC_ACTION_FAIL_ON_MISSING');
+    if (!input) {
+        return false;
+    }
+    try {
+        return parseBooleanValue(input);
+    } catch {
+        throw new Error(`Invalid fail-on-missing "${input}": must be true or false`);
+    }
 }
 
 // Create an HTTP client that retries transient failures. The POST that opens an environment is retried too: a
@@ -163,6 +176,7 @@ async function run(): Promise<void> {
         const ref = parseEnvironmentRef(environment);
         const cloudUrl = parseCloudUrl(getInput('cloud-url', 'ESC_ACTION_CLOUD_URL'));
         const [mapping, allVars] = getExportEnvironmentVariables();
+        const failOnMissing = getFailOnMissing();
 
         const accessToken = getInput('pulumi-access-token', 'PULUMI_ACCESS_TOKEN');
         if (!accessToken) {
@@ -188,6 +202,9 @@ async function run(): Promise<void> {
             secrets.delete(key);
         }
 
+        // Resolve before setting any output, so that a failure leaves nothing for later steps to use.
+        const { exports, missing } = resolveExports(mapping, allVars, values, failOnMissing);
+
         // Populate step outputs, masking only secret values so they do not
         // appear in logs while non-secret values remain readable.
         for (const [key, value] of Object.entries(values)) {
@@ -197,21 +214,11 @@ async function run(): Promise<void> {
             core.setOutput(key, value);
         }
 
-        // Calculate the final set of mappings. If allVars is true, add identity mappings for all unmapped variables;
-        // otherwise, just use the user's mappings.
-        if (allVars) {
-            const mapped = new Set(Object.values(mapping));
-            for (const k of Object.keys(values).filter(k => !mapped.has(k))) {
-                mapping[k] = k;
-            }
+        for (const description of missing) {
+            core.warning(`No value found for ${description}`);
         }
-
-        for (const [to, from] of Object.entries(mapping)) {
-            if (!(from in values)) {
-                core.warning(`No value found for ${to}=environmentVariables.${from}`);
-                continue;
-            }
-            core.exportVariable(to, values[from]);
+        for (const { to, from, value } of exports) {
+            core.exportVariable(to, value);
             core.info(`Injected ${to}=${from}`);
         }
         core.endGroup();

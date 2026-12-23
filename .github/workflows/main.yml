@@ -226,6 +226,53 @@ jobs:
             env
             exit 1
           fi
+  test-fail-on-missing:
+    strategy: {matrix: {os: [ubuntu-latest]}}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Authenticate with Pulumi Cloud
+        uses: pulumi/auth-actions@v2
+        with:
+          organization: pulumi
+          requested-token-type: urn:pulumi:token-type:access_token:organization
+          cloud-url: https://api.pulumi-staging.io
+      - name: Name a variable that is not in the environment
+        id: missing
+        continue-on-error: true
+        uses: ./
+        with:
+          environment: 'pulumi/github/esc-action'
+          export-environment-variables: FOO,NOT_IN_ENVIRONMENT
+          fail-on-missing: true
+          cloud-url: https://api.pulumi-staging.io
+      - name: Verify that the step failed and exported nothing
+        run: |
+          if [[ "$OUTCOME" != "failure" ]]; then
+            echo "Error: expected the step to fail, got $OUTCOME" >&2
+            exit 1
+          fi
+          if [[ -n "$FOO" || -n "$FOO_OUTPUT" ]]; then
+            echo "Error: FOO is set" >&2
+            exit 1
+          fi
+        env:
+          OUTCOME: ${{ steps.missing.outcome }}
+          FOO_OUTPUT: ${{ steps.missing.outputs.FOO }}
+      - name: Name only variables that are in the environment
+        uses: ./
+        with:
+          environment: 'pulumi/github/esc-action'
+          export-environment-variables: FOO,SOME_IMPORTANT_KEY
+          fail-on-missing: true
+          cloud-url: https://api.pulumi-staging.io
+      - name: Verify injection
+        run: |
+          if [[ -z "$FOO" || -z "$SOME_IMPORTANT_KEY" ]]; then
+            echo "Error: a variable is not set or empty" >&2
+            exit 1
+          fi
   test-token-input:
     strategy: {matrix: {os: [ubuntu-latest]}}
     runs-on: ${{ matrix.os }}
