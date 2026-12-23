@@ -6,15 +6,10 @@ export interface Export {
 
 export interface ResolvedExports {
     exports: Export[];
-    // One description per mapping whose source is not in the environment.
     missing: string[];
 }
 
-// Resolve export mappings (destination name to ESC name) against the values of an opened environment. With `all`,
-// variables that no mapping uses are exported under their own name.
-//
-// With `failOnMissing`, throw one error that lists every mapping whose source is absent or empty. Errors and
-// descriptions contain names only, because values can be secret.
+// With `failOnMissing`, an empty source counts as missing. Errors contain names only, because values can be secret.
 export function resolveExports(
     mapping: Record<string, string>,
     all: boolean,
