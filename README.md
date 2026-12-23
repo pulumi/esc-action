@@ -10,7 +10,7 @@ With ESC's support for dynamic credentials and automatic secret rotation, you ca
 
 - The action opens the ESC `environment` through the Pulumi Cloud API.
 - The action writes each value under the environment's `files` object to a temporary file. The environment variable with the same key holds the path to that file. If a key is in both `environmentVariables` and `files`, the file path wins.
-- All environment variables (the keys under `environmentVariables`, and the file paths) are available as step outputs.
+- All environment variables (the keys under `environmentVariables`, and the file paths) are available as step outputs, unless the action fails.
 - By default, the action exports all environment variables to the later steps of the job. The `export-environment-variables` input selects which ones to export.
 
 To install the Pulumi CLI, use [pulumi/actions](https://github.com/pulumi/actions). To get a Pulumi access token through OIDC, use [pulumi/auth-actions](https://github.com/pulumi/auth-actions).
@@ -70,10 +70,10 @@ export-environment-variables: |
 
 ### `fail-on-missing` (`ESC_ACTION_FAIL_ON_MISSING`)
 
-**Optional** Whether to fail when a variable named in `export-environment-variables` has no value. The value is `true` or `false`; any other value is an error. The default is `false`.
+**Optional** Whether to fail when a variable named in `export-environment-variables` has no value. The value is `true` or `false`. If it is omitted or empty, the default is `false`. Any other value is an error.
 
 - When `false`, the action logs a warning for each variable that is not in the environment, and exports the others.
-- When `true`, the action fails if a named variable is not in the environment or is empty. The error lists every such variable. The action then exports no environment variables and sets no step outputs.
+- When `true`, the action fails if a named variable is not in the environment or is empty. A variable from `files` is empty if the file has no content. The error lists every such variable. The action then exports no environment variables, sets no step outputs and writes no files.
 
 The check covers only the variables that `export-environment-variables` names. If its value is omitted, `true`, `false` or `*`, no variable is named, so the check always passes. With `SOME_KEY,*`, the check covers `SOME_KEY`.
 

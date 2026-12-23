@@ -1,6 +1,6 @@
-export interface Export {
-    to: string;
-    from: string;
+import type { NamedExport } from './parse-mapping.js';
+
+export interface Export extends NamedExport {
     value: string;
 }
 
@@ -9,24 +9,31 @@ export interface ResolvedExports {
     missing: string[];
 }
 
-// With `failOnMissing`, an empty source counts as missing. Errors contain names only, because values can be secret.
+function describe({ to, from }: NamedExport): string {
+    return `${to}=environmentVariables.${from}`;
+}
+
+// Throw one error that lists every named export whose source is absent or empty. The error contains names only,
+// because values can be secret.
+export function requireValues(named: NamedExport[], values: Record<string, string>): void {
+    const failures: string[] = [];
+    for (const entry of named) {
+        if (!Object.hasOwn(values, entry.from)) {
+            failures.push(describe(entry));
+        } else if (values[entry.from] === '') {
+            failures.push(`${describe(entry)} (empty)`);
+        }
+    }
+    if (failures.length > 0) {
+        throw new Error(`No value found for ${failures.join(', ')}`);
+    }
+}
+
 export function resolveExports(
     mapping: Record<string, string>,
     all: boolean,
     values: Record<string, string>,
-    failOnMissing: boolean,
 ): ResolvedExports {
-    const describe = (to: string, from: string) => `${to}=environmentVariables.${from}`;
-
-    if (failOnMissing) {
-        const failures = Object.entries(mapping)
-            .filter(([, from]) => !Object.hasOwn(values, from) || values[from] === '')
-            .map(([to, from]) => describe(to, from) + (Object.hasOwn(values, from) ? ' (empty)' : ''));
-        if (failures.length > 0) {
-            throw new Error(`No value found for ${failures.join(', ')}`);
-        }
-    }
-
     const resolved = { ...mapping };
     if (all) {
         const mapped = new Set(Object.values(mapping));
@@ -41,7 +48,7 @@ export function resolveExports(
         if (Object.hasOwn(values, from)) {
             exports.push({ to, from, value: values[from] });
         } else {
-            missing.push(describe(to, from));
+            missing.push(describe({ to, from }));
         }
     }
     return { exports, missing };

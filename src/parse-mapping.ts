@@ -1,3 +1,8 @@
+export interface NamedExport {
+    to: string;
+    from: string;
+}
+
 // Parse the `export-environment-variables` action input.
 //
 // The input accepts a list of entries. Historically entries could only be
@@ -36,9 +41,12 @@ function splitEntries(input: string): string[] {
 // 2. `BAR`, which maps the ESC secret named `BAR` to the environment
 //    variable `BAR` (equivalent to `BAR=BAR`)
 // 3. `*`, which adds identity mappings for any unmapped secrets
-export function parseExportMappings(input: string): [Record<string, string>, boolean] {
+//
+// The third result lists every named entry as written. The mapping keeps only the last entry for each destination.
+export function parseExportMappings(input: string): [Record<string, string>, boolean, NamedExport[]] {
     let all = false;
     const mappings: Record<string, string> = {};
+    const named: NamedExport[] = [];
     for (const entry of splitEntries(input)) {
         if (entry === '*') {
             all = true;
@@ -48,10 +56,12 @@ export function parseExportMappings(input: string): [Record<string, string>, boo
         const eq = entry.indexOf('=');
         if (eq === -1) {
             mappings[entry] = entry;
+            named.push({ to: entry, from: entry });
         } else {
             const [to, from] = [entry.slice(0, eq), entry.slice(eq + 1)];
             mappings[to] = from;
+            named.push({ to, from });
         }
     }
-    return [mappings, all];
+    return [mappings, all, named];
 }
