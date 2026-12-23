@@ -39,9 +39,8 @@ function parseCloudUrl(input: string | undefined): string {
     return url.toString().replace(/\/+$/, '');
 }
 
-// Returns the requested mapping of exported envvar name to ESC envvar name,
-// whether unmapped ESC envvars are also exported under their own name, and
-// every entry that the input names.
+// Returns the requested mapping of exported envvar name to ESC envvar name, and
+// whether unmapped ESC envvars are also exported under their own name.
 function getExportEnvironmentVariables(): [Record<string, string>, boolean, NamedExport[]] {
     const input = getInput('export-environment-variables', 'ESC_ACTION_EXPORT_ENVIRONMENT_VARIABLES');
     if (!input) {

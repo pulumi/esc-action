@@ -9,8 +9,7 @@ export interface ResolvedExports {
     missing: string[];
 }
 
-// Throw one error that lists every named export whose source is absent or empty. The error contains names only,
-// because values can be secret.
+// The error contains names only, because values can be secret.
 export function requireValues(named: NamedExport[], values: Record<string, string>): void {
     const failures = new Set<string>();
     for (const { to, from } of named) {
