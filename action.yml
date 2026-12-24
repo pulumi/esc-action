@@ -17,7 +17,7 @@ inputs:
     description: "Whether or not to export environment variables, or a list of [ENV=]NAME mappings to export. All environment variables are also available as step outputs, unless the action fails."
     required: false
   fail-on-missing:
-    description: 'Whether to fail, and export nothing, when a variable named in export-environment-variables is missing from the environment or empty. Defaults to false, which logs a warning for each missing variable.'
+    description: 'Whether to fail, and export nothing, when a variable named in export-environment-variables is missing from the environment or empty, or when * would replace a renamed variable. Defaults to false, which logs a warning for each missing variable.'
     required: false
     default: ''
   pulumi-access-token:

@@ -70,10 +70,14 @@ export-environment-variables: |
 
 ### `fail-on-missing` (`ESC_ACTION_FAIL_ON_MISSING`)
 
-**Optional** Whether to fail when a variable named in `export-environment-variables` has no value. The value is `true` or `false`. If it is omitted or empty, the default is `false`. Any other value is an error.
+**Optional** Whether to fail when a variable named in `export-environment-variables` has no value, or when `*` would replace a renamed variable. The value is `true` or `false`. If it is omitted or empty, the default is `false`. Any other value is an error.
 
 - When `false`, the action logs a warning for each variable that is not in the environment, and exports the others.
-- When `true`, the action fails if a named variable is not in the environment or is empty. A variable from `files` is empty if the file has no content. The error lists every such variable. The action then exports no environment variables, sets no step outputs and writes no files.
+- When `true`, the action fails in these cases. The error lists every variable affected.
+  - A named variable is not in the environment or is empty. A variable from `files` is empty if the file has no content.
+  - `*` would replace a renamed variable. For example, with `FOO=BAR,*`, if the environment also has its own `FOO`, `*` exports that value instead of `BAR`.
+
+  The action then exports no environment variables, sets no step outputs and writes no files.
 
 The check covers only the variables that `export-environment-variables` names. If its value is omitted, `true`, `false` or `*`, no variable is named, so the check always passes. With `SOME_KEY,*`, the check covers `SOME_KEY`.
 

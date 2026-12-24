@@ -12,7 +12,7 @@ import { parseScalars } from './parse-properties.js';
 import { parseEnvironmentRef, type EnvironmentRef } from './parse-ref.js';
 import { parseBooleanValue, parseFailOnMissing } from './parse-boolean.js';
 import { parseExportMappings, type NamedExport } from './parse-mapping.js';
-import { requireValues, resolveExports } from './resolve-exports.js';
+import { requireNamedExports, resolveExports } from './resolve-exports.js';
 
 // axios-retry v4 exports as CJS, need to access default export
 const axiosRetry = (axiosRetryModule as any).default || axiosRetryModule;
@@ -173,7 +173,7 @@ async function run(): Promise<void> {
         }
         // Check before writing files or setting outputs, so that a failure leaves nothing for later steps to use.
         if (failOnMissing) {
-            requireValues(named, { ...values, ...files.values });
+            requireNamedExports(named, mapping, allVars, { ...values, ...files.values });
         }
         // Like the Pulumi CLI, a file replaces an environment variable of the same name. The path is not secret.
         for (const [key, file] of Object.entries(writeTemporaryFiles(files.values))) {
