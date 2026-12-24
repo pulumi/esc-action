@@ -10,7 +10,7 @@ With ESC's support for dynamic credentials and automatic secret rotation, you ca
 
 - The action opens the ESC `environment` through the Pulumi Cloud API.
 - The action writes each value under the environment's `files` object to a temporary file. The environment variable with the same key holds the path to that file. If a key is in both `environmentVariables` and `files`, the file path wins.
-- All environment variables (the keys under `environmentVariables`, and the file paths) are available as step outputs.
+- All environment variables (the keys under `environmentVariables`, and the file paths) are available as step outputs, unless the action fails.
 - By default, the action exports all environment variables to the later steps of the job. The `export-environment-variables` input selects which ones to export.
 
 To install the Pulumi CLI, use [pulumi/actions](https://github.com/pulumi/actions). To get a Pulumi access token through OIDC, use [pulumi/auth-actions](https://github.com/pulumi/auth-actions).
@@ -68,6 +68,21 @@ export-environment-variables: |
   LAST_KEY
 ```
 
+### `fail-on-missing` (`ESC_ACTION_FAIL_ON_MISSING`)
+
+**Optional** Whether to fail when a variable named in `export-environment-variables` has no value, or when `*` would replace a renamed variable. The value is a boolean, such as `true` or `false`. If it is omitted or empty, the default is `false`. Any other value is an error.
+
+- When `false`, the action logs a warning for each variable that is not in the environment, and exports the others.
+- When `true`, the action fails in these cases. The error lists every variable affected.
+  - A named variable is not in the environment or is empty. A variable from `files` is empty if the file has no content.
+  - `*` would replace a renamed variable. For example, with `FOO=BAR,*`, if the environment also has its own `FOO`, `*` exports that value instead of `BAR`.
+
+  The action then exports no environment variables, sets no step outputs and writes no files.
+
+The check covers only the variables that `export-environment-variables` names. If its value is omitted, `true`, `false` or `*`, no variable is named, so the check always passes. With `SOME_KEY,*`, the check covers `SOME_KEY`.
+
+Use this option for credentials. Without it, a later step can run without the credentials you expect, and some tools then look for other credentials without an error.
+
 ### `pulumi-access-token` (`PULUMI_ACCESS_TOKEN`)
 
 **Optional** The Pulumi access token to use. If not specified, the action uses the `PULUMI_ACCESS_TOKEN` environment variable. If neither is set, the action fails.
@@ -91,6 +106,18 @@ uses: pulumi/esc-action@v4
 with:
   environment: my-org/my-project/my-env
   export-environment-variables: SOME_KEY,ANOTHER_KEY,LAST_KEY
+env:
+  PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+```
+
+### Fail if a variable is missing
+
+```yaml
+uses: pulumi/esc-action@v4
+with:
+  environment: my-org/my-project/my-env
+  export-environment-variables: AWS_ACCESS_KEY_ID,AWS_SECRET_ACCESS_KEY,AWS_SESSION_TOKEN
+  fail-on-missing: true
 env:
   PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
 ```

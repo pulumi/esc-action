@@ -10,7 +10,9 @@ import * as path from 'path';
 import { resolveDefaultOrg } from './default-org.js';
 import { parseScalars } from './parse-properties.js';
 import { parseEnvironmentRef, type EnvironmentRef } from './parse-ref.js';
-import { parseExportMappings } from './parse-mapping.js';
+import { parseBooleanValue, parseFailOnMissing } from './parse-boolean.js';
+import { parseExportMappings, type NamedExport } from './parse-mapping.js';
+import { requireNamedExports, resolveExports } from './resolve-exports.js';
 
 // axios-retry v4 exports as CJS, need to access default export
 const axiosRetry = (axiosRetryModule as any).default || axiosRetryModule;
@@ -21,20 +23,6 @@ const DEFAULT_CLOUD_URL = 'https://api.pulumi.com';
 function getInput(name: string, envVar: string): string | undefined {
     const val = core.getInput(name) || process.env[envVar];
     return val || undefined;
-}
-
-function parseBooleanValue(val: string): boolean {
-    const trueValue = ['true', 'True', 'TRUE'];
-    const falseValue = ['false', 'False', 'FALSE'];
-    if (trueValue.includes(val)) {
-        return true;
-    }
-    if (falseValue.includes(val)) {
-        return false;
-    }
-
-    throw new TypeError(`Value does not meet YAML 1.2 "Core Schema" specification\n` +
-        `Support boolean input list: \`true | True | TRUE | false | False | FALSE\``);
 }
 
 function parseCloudUrl(input: string | undefined): string {
@@ -53,15 +41,15 @@ function parseCloudUrl(input: string | undefined): string {
 
 // Returns the requested mapping of exported envvar name to ESC envvar name, and
 // whether unmapped ESC envvars are also exported under their own name.
-function getExportEnvironmentVariables(): [Record<string, string>, boolean] {
+function getExportEnvironmentVariables(): [Record<string, string>, boolean, NamedExport[]] {
     const input = getInput('export-environment-variables', 'ESC_ACTION_EXPORT_ENVIRONMENT_VARIABLES');
     if (!input) {
-        return [{}, true];
+        return [{}, true, []];
     }
 
     // If the value is a boolean, export all or nothing.
     try {
-        return [{}, parseBooleanValue(input)];
+        return [{}, parseBooleanValue(input), []];
     } catch { }
 
     // Otherwise, parse the value as a list of [FOO=]BAR key-value pairs, where FOO is the name of the envvar to set and
@@ -162,7 +150,8 @@ async function run(): Promise<void> {
         }
         const ref = parseEnvironmentRef(environment);
         const cloudUrl = parseCloudUrl(getInput('cloud-url', 'ESC_ACTION_CLOUD_URL'));
-        const [mapping, allVars] = getExportEnvironmentVariables();
+        const [mapping, allVars, named] = getExportEnvironmentVariables();
+        const failOnMissing = parseFailOnMissing(getInput('fail-on-missing', 'ESC_ACTION_FAIL_ON_MISSING'));
 
         const accessToken = getInput('pulumi-access-token', 'PULUMI_ACCESS_TOKEN');
         if (!accessToken) {
@@ -182,6 +171,10 @@ async function run(): Promise<void> {
         for (const key of files.secrets) {
             core.setSecret(files.values[key]);
         }
+        // Check before writing files or setting outputs, so that a failure leaves nothing for later steps to use.
+        if (failOnMissing) {
+            requireNamedExports(named, mapping, allVars, { ...values, ...files.values });
+        }
         // Like the Pulumi CLI, a file replaces an environment variable of the same name. The path is not secret.
         for (const [key, file] of Object.entries(writeTemporaryFiles(files.values))) {
             values[key] = file;
@@ -197,21 +190,12 @@ async function run(): Promise<void> {
             core.setOutput(key, value);
         }
 
-        // Calculate the final set of mappings. If allVars is true, add identity mappings for all unmapped variables;
-        // otherwise, just use the user's mappings.
-        if (allVars) {
-            const mapped = new Set(Object.values(mapping));
-            for (const k of Object.keys(values).filter(k => !mapped.has(k))) {
-                mapping[k] = k;
-            }
-        }
-
-        for (const [to, from] of Object.entries(mapping)) {
-            if (!(from in values)) {
+        for (const { to, from, value } of resolveExports(mapping, allVars, values)) {
+            if (value === undefined) {
                 core.warning(`No value found for ${to}=environmentVariables.${from}`);
                 continue;
             }
-            core.exportVariable(to, values[from]);
+            core.exportVariable(to, value);
             core.info(`Injected ${to}=${from}`);
         }
         core.endGroup();

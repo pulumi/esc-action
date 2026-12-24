@@ -56,3 +56,13 @@ test('parseExportMappings treats a bare * as a wildcard, not a mapping', () => {
     assert.deepEqual(mappings, {});
     assert.equal(all, true);
 });
+
+test('parseExportMappings lists every named entry, including ones the mapping drops', () => {
+    const [, , named] = parseExportMappings('OUT=A,OUT=B,__proto__=C,D,*');
+    assert.deepEqual(named, [
+        { to: 'OUT', from: 'A' },
+        { to: 'OUT', from: 'B' },
+        { to: '__proto__', from: 'C' },
+        { to: 'D', from: 'D' },
+    ]);
+});
