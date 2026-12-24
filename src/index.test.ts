@@ -84,11 +84,12 @@ function assertFailedWithoutEffects(result: Result, message: string): void {
     assert.equal(result.exported, '');
     assert.equal(result.outputs, '');
     assert.deepEqual(result.files, []);
+    assert.doesNotMatch(result.log, /-value/);
 }
 
 const conflicting = {
-    environmentVariables: { CI_TOKEN: 'ci-token', AWS_SESSION_TOKEN: '' },
-    files: { CONFIG: 'config' },
+    environmentVariables: { CI_TOKEN: 'ci-value', AWS_SESSION_TOKEN: 'aws-value' },
+    files: { CONFIG: 'config-value' },
 };
 
 test('fail-on-missing fails when a wildcard would replace a renamed variable', async t => {
@@ -102,12 +103,23 @@ test('fail-on-missing fails when a wildcard would replace a renamed variable', a
 test('a wildcard replaces a renamed variable when fail-on-missing is off', async t => {
     const result = await runAction(t, conflicting, 'AWS_SESSION_TOKEN=CI_TOKEN,*', '');
     assert.equal(result.code, 0, result.log);
-    assert.match(result.log, /^Injected AWS_SESSION_TOKEN=AWS_SESSION_TOKEN$/m);
-    assert.doesNotMatch(result.log, /CI_TOKEN$/m);
+    assert.match(result.exported, /^AWS_SESSION_TOKEN<<.*\naws-value$/m);
+    assert.doesNotMatch(result.exported, /ci-value/);
 });
 
-test('fail-on-missing fails when a named file is empty', async t => {
-    const environment = { environmentVariables: { FOO: 'foo' }, files: { CONFIG: 'config', EMPTY_FILE: '' } };
+test('a missing variable logs a warning when fail-on-missing is off', async t => {
+    const result = await runAction(t, { environmentVariables: { FOO: 'foo-value' } }, 'NOPE,FOO', '');
+    assert.equal(result.code, 0, result.log);
+    assert.match(result.log, /^::warning::No value found for NOPE=environmentVariables.NOPE$/m);
+    assert.match(result.exported, /^FOO<<.*\nfoo-value$/m);
+    assert.doesNotMatch(result.exported, /NOPE/);
+});
+
+test('fail-on-missing fails when a named file is empty, even if a variable has the same name', async t => {
+    const environment = {
+        environmentVariables: { FOO: 'foo-value', EMPTY_FILE: 'variable-value' },
+        files: { CONFIG: 'config-value', EMPTY_FILE: '' },
+    };
     const result = await runAction(t, environment, 'FOO,CONFIG,EMPTY_FILE', 'true');
     assertFailedWithoutEffects(result, 'No value found for EMPTY_FILE (empty)');
 });

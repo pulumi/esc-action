@@ -70,7 +70,7 @@ export-environment-variables: |
 
 ### `fail-on-missing` (`ESC_ACTION_FAIL_ON_MISSING`)
 
-**Optional** Whether to fail when a variable named in `export-environment-variables` has no value, or when `*` would replace a renamed variable. The value is `true` or `false`. If it is omitted or empty, the default is `false`. Any other value is an error.
+**Optional** Whether to fail when a variable named in `export-environment-variables` has no value, or when `*` would replace a renamed variable. The value is a boolean, such as `true` or `false`. If it is omitted or empty, the default is `false`. Any other value is an error.
 
 - When `false`, the action logs a warning for each variable that is not in the environment, and exports the others.
 - When `true`, the action fails in these cases. The error lists every variable affected.
