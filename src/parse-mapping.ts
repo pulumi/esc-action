@@ -40,7 +40,8 @@ function splitEntries(input: string): string[] {
 //    variable `FOO`
 // 2. `BAR`, which maps the ESC secret named `BAR` to the environment
 //    variable `BAR` (equivalent to `BAR=BAR`)
-// 3. `*`, which adds identity mappings for any unmapped secrets
+// 3. `*`, which adds identity mappings for any secret whose name is on
+//    neither side of a mapping
 //
 // The third result lists every named entry as written. The mapping keeps only the last entry for each destination.
 export function parseExportMappings(input: string): [Record<string, string>, boolean, NamedExport[]] {

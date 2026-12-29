@@ -92,20 +92,15 @@ const conflicting = {
     files: { CONFIG: 'config-value' },
 };
 
-test('fail-on-missing fails when a wildcard would replace a renamed variable', async t => {
-    const result = await runAction(t, conflicting, 'AWS_SESSION_TOKEN=CI_TOKEN,*', 'true');
-    assertFailedWithoutEffects(
-        result,
-        'The environment has its own variable of the same name, which * would export instead of AWS_SESSION_TOKEN=CI_TOKEN',
-    );
-});
-
-test('a wildcard replaces a renamed variable when fail-on-missing is off', async t => {
-    const result = await runAction(t, conflicting, 'AWS_SESSION_TOKEN=CI_TOKEN,*', '');
-    assert.equal(result.code, 0, result.log);
-    assert.match(result.exported, /^AWS_SESSION_TOKEN<<.*\naws-value$/m);
-    assert.doesNotMatch(result.exported, /ci-value/);
-});
+for (const failOnMissing of ['true', '']) {
+    test(`a rename wins over a wildcard when fail-on-missing is '${failOnMissing}'`, async t => {
+        const result = await runAction(t, conflicting, 'AWS_SESSION_TOKEN=CI_TOKEN,*', failOnMissing);
+        assert.equal(result.code, 0, result.log);
+        assert.match(result.exported, /^AWS_SESSION_TOKEN<<.*\nci-value$/m);
+        assert.match(result.exported, /^CONFIG<</m);
+        assert.doesNotMatch(result.exported, /aws-value|^CI_TOKEN<</m);
+    });
+}
 
 test('a missing variable logs a warning when fail-on-missing is off', async t => {
     const result = await runAction(t, { environmentVariables: { FOO: 'foo-value' } }, 'NOPE,FOO', '');

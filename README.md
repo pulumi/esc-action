@@ -55,7 +55,7 @@ For case (3), each _export mapping_ takes one of the following three forms:
 
 1. `ENV=SECRET`, which maps the ESC secret named `SECRET` to the environment variable `ENV`
 2. `SECRET`, which maps the ESC secret named `SECRET` to the environment variable `SECRET` (equivalent to `SECRET=SECRET`)
-3. `*`, which adds identity mappings for any unmapped secrets
+3. `*`, which adds identity mappings for any unmapped secrets. A secret is unmapped if its name is on neither side of a mapping. So an explicit mapping always wins over `*`. For example, `FOO=BAR,*` exports `FOO` with the value of `BAR`, even if the environment has its own `FOO`. It does not export `BAR`.
 
 Mappings may be separated by commas, newlines, or both. This means the value can be given either as
 a single-line comma-separated list (`SOME_KEY,ANOTHER_KEY,LAST_KEY`) or as a YAML block scalar with
@@ -70,14 +70,10 @@ export-environment-variables: |
 
 ### `fail-on-missing` (`ESC_ACTION_FAIL_ON_MISSING`)
 
-**Optional** Whether to fail when a variable named in `export-environment-variables` has no value, or when `*` would replace a renamed variable. The value is a boolean, such as `true` or `false`. If it is omitted or empty, the default is `false`. Any other value is an error.
+**Optional** Whether to fail when a variable named in `export-environment-variables` has no value. The value is a boolean, such as `true` or `false`. If it is omitted or empty, the default is `false`. Any other value is an error.
 
 - When `false`, the action logs a warning for each variable that is not in the environment, and exports the others.
-- When `true`, the action fails in these cases. The error lists every variable affected.
-  - A named variable is not in the environment or is empty. A variable from `files` is empty if the file has no content.
-  - `*` would replace a renamed variable. For example, with `FOO=BAR,*`, if the environment also has its own `FOO`, `*` exports that value instead of `BAR`.
-
-  The action then exports no environment variables, sets no step outputs and writes no files.
+- When `true`, the action fails if a named variable is not in the environment or is empty. A variable from `files` is empty if the file has no content. The error lists every variable affected. The action then exports no environment variables, sets no step outputs and writes no files.
 
 The check covers only the variables that `export-environment-variables` names. If its value is omitted, `true`, `false` or `*`, no variable is named, so the check always passes. With `SOME_KEY,*`, the check covers `SOME_KEY`.
 

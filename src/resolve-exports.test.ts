@@ -6,8 +6,8 @@ import { requireNamedExports, resolveExports } from './resolve-exports.js';
 const values = { FOO: 'foo-value', BAR: 'bar-value', EMPTY: '' };
 
 function requireInput(input: string): void {
-    const [mapping, all, named] = parseExportMappings(input);
-    requireNamedExports(named, mapping, all, values);
+    const [, , named] = parseExportMappings(input);
+    requireNamedExports(named, values);
 }
 
 test('resolveExports resolves identity and renamed mappings', () => {
@@ -34,9 +34,16 @@ test('resolveExports keeps missing variables in order, without a value', () => {
     ]);
 });
 
-test('resolveExports lets a wildcard replace a mapping to the name of an unmapped variable', () => {
+test('resolveExports keeps a rename when the environment has a variable of the same name', () => {
+    assert.deepEqual(resolveExports({ FOO: 'BAR' }, true, values), [
+        { to: 'FOO', from: 'BAR', value: 'bar-value' },
+        { to: 'EMPTY', from: 'EMPTY', value: '' },
+    ]);
+});
+
+test('resolveExports keeps a rename to a missing variable when the environment has a variable of the same name', () => {
     assert.deepEqual(resolveExports({ FOO: 'NOPE' }, true, { FOO: 'foo-value' }), [
-        { to: 'FOO', from: 'FOO', value: 'foo-value' },
+        { to: 'FOO', from: 'NOPE', value: undefined },
     ]);
 });
 
@@ -46,22 +53,15 @@ test('requireNamedExports reports every missing and empty variable, without valu
     });
 });
 
-test('requireNamedExports checks entries that a later entry or a wildcard replaces', () => {
+test('requireNamedExports checks entries that a later entry replaces', () => {
     assert.throws(() => requireInput('FOO=NOPE,FOO=BAR,BAR=GONE,*'), {
-        message:
-            'No value found for FOO=NOPE, BAR=GONE. ' +
-            'The environment has its own variable of the same name, which * would export instead of FOO=BAR',
+        message: 'No value found for FOO=NOPE, BAR=GONE',
     });
 });
 
-test('requireNamedExports reports every rename that a wildcard replaces', () => {
-    assert.throws(() => requireInput('FOO=BAR,EMPTY=BAR,NEW=BAR,*'), {
-        message: 'The environment has its own variable of the same name, which * would export instead of FOO=BAR, EMPTY=BAR',
-    });
-});
-
-test('requireNamedExports allows a rename that a wildcard does not replace', () => {
+test('requireNamedExports allows a rename to the name of another variable', () => {
     assert.doesNotThrow(() => requireInput('FOO=BAR'));
+    assert.doesNotThrow(() => requireInput('FOO=BAR,*'));
     assert.doesNotThrow(() => requireInput('FOO=BAR,BAR=FOO,*'));
 });
 

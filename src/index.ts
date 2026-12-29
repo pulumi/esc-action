@@ -173,7 +173,7 @@ async function run(): Promise<void> {
         }
         // Check before writing files or setting outputs, so that a failure leaves nothing for later steps to use.
         if (failOnMissing) {
-            requireNamedExports(named, mapping, allVars, { ...values, ...files.values });
+            requireNamedExports(named, { ...values, ...files.values });
         }
         // Like the Pulumi CLI, a file replaces an environment variable of the same name. The path is not secret.
         for (const [key, file] of Object.entries(writeTemporaryFiles(files.values))) {
